@@ -27,22 +27,22 @@ DEFAULT_SESSIONS_BEFORE_LONG = 4
 
 # ---- 配色方案（暗色主题）----
 C = {
-    "bg":             "#1C1C2E",   # 主背景 - 深藏青
-    "surface":        "#252540",   # 卡片/面板背景
-    "ring_track":     "#2E2E48",   # 进度环底色（轨道）
+    "bg":             "#181722",   # 主背景 - 暖调深炭
+    "surface":        "#24233A",   # 卡片/面板背景
+    "ring_track":     "#2C2B44",   # 进度环底色（轨道）
     "ring_work":      "#E8785A",   # 工作时间 - 暖珊瑚橙
     "ring_break":     "#5AB8A0",   # 休息时间 - 薄荷绿
     "ring_long_break":"#5A9EE8",   # 长休息 - 柔和蓝
-    "text_primary":   "#F0F0F5",   # 主文字 - 近白
-    "text_secondary": "#8B8BA7",   # 副文字 - 灰紫
-    "text_muted":     "#5C5C7A",   # 弱化文字
+    "text_primary":   "#EBEAF0",   # 主文字
+    "text_secondary": "#928FA5",   # 副文字
+    "text_muted":     "#5A5870",   # 弱化文字
     "btn_start_bg":   "#E8785A",   # 开始按钮背景
     "btn_start_fg":   "#FFFFFF",   # 开始按钮文字
-    "btn_text":       "#C8C8D8",   # 文字按钮颜色
+    "btn_text":       "#B0ADC0",   # 文字按钮颜色
     "dot_active":     "#E8785A",   # 已完成番茄圆点
-    "dot_inactive":   "#3A3A55",   # 未完成番茄圆点
-    "dot_current":    "#5C5C7A",   # 当前进行中的圆点
-    "divider":        "#2E2E48",   # 分割线
+    "dot_inactive":   "#34324A",   # 未完成番茄圆点
+    "dot_current":    "#5A5870",   # 当前进行中的圆点
+    "divider":        "#2C2B44",   # 分割线
 }
 
 
@@ -91,7 +91,7 @@ def play_beep():
 
 # ===================== 圆形进度环 =====================
 class CircularProgressRing:
-    """在 Canvas 上绘制圆形进度环"""
+    """在 Canvas 上绘制圆形进度环，带发光末端圆点"""
 
     def __init__(self, canvas, cx, cy, radius, width):
         self.canvas = canvas
@@ -101,6 +101,7 @@ class CircularProgressRing:
         self.width = width
         self._track_id = None
         self._progress_id = None
+        self._dot_id = None
 
         self._draw_track()
 
@@ -124,12 +125,15 @@ class CircularProgressRing:
         更新进度弧
         fraction: 0.0 ~ 1.0, 1.0 表示满（顺时针从 12 点方向开始）
         """
-        # 删除旧弧
+        # 删除旧弧和圆点
         if self._progress_id is not None:
             self.canvas.delete(self._progress_id)
+        if self._dot_id is not None:
+            self.canvas.delete(self._dot_id)
 
         if fraction <= 0:
             self._progress_id = None
+            self._dot_id = None
             return
 
         r = self.radius
@@ -153,6 +157,19 @@ class CircularProgressRing:
         # 确保进度弧在底色之上
         self.canvas.tag_lower(self._track_id, self._progress_id)
 
+        # ---- 末端发光圆点 ----
+        if fraction > 0.005:
+            angle_deg = 90 - fraction * 360  # 从12点顺时针
+            angle_rad = math.radians(angle_deg)
+            dx = r * math.cos(angle_rad)
+            dy = -r * math.sin(angle_rad)
+            dot_r = w * 0.85  # 发光圆点略大于环宽
+            self._dot_id = self.canvas.create_oval(
+                self.cx + dx - dot_r, self.cy + dy - dot_r,
+                self.cx + dx + dot_r, self.cy + dy + dot_r,
+                fill=color, outline="",
+            )
+
 
 # ===================== 主应用 =====================
 class PomodoroTimer:
@@ -171,7 +188,7 @@ class PomodoroTimer:
         self.root.title(APP_NAME)
         self.root.configure(bg=C["bg"])
         self.root.resizable(False, False)
-        self.root.geometry("340x580")
+        self.root.geometry("340x600")
 
         if self.config.get("always_on_top", True):
             self.root.attributes("-topmost", True)
@@ -194,11 +211,11 @@ class PomodoroTimer:
         self.title_label = tk.Label(
             self.root,
             text="POMODORO",
-            font=("Segoe UI", 10, "bold"),
-            fg=C["text_secondary"],
+            font=("Segoe UI", 12, "bold"),
+            fg=C["text_muted"],
             bg=C["bg"],
         )
-        self.title_label.pack(pady=(28, 8))
+        self.title_label.pack(pady=(32, 14))
 
         # ---- Canvas 区域（圆形计时器） ----
         canvas_size = 280
@@ -214,23 +231,23 @@ class PomodoroTimer:
         # 计时器文字（在 Canvas 中央）
         cx, cy = canvas_size // 2, canvas_size // 2
         self.timer_text = self.canvas.create_text(
-            cx, cy - 8,
+            cx, cy - 6,
             text="25:00",
-            font=("Segoe UI", 44, "bold"),
+            font=("Segoe UI", 46, "bold"),
             fill=C["text_primary"],
             anchor="center",
         )
         self.status_text = self.canvas.create_text(
-            cx, cy + 34,
+            cx, cy + 36,
             text="Focus Time",
-            font=("Segoe UI", 10),
+            font=("Segoe UI", 11),
             fill=C["text_secondary"],
             anchor="center",
         )
 
         # ---- 分割线 ----
         divider = tk.Frame(self.root, bg=C["divider"], height=1)
-        divider.pack(fill=tk.X, padx=pad_x, pady=(18, 14))
+        divider.pack(fill=tk.X, padx=pad_x, pady=(22, 18))
 
         # ---- 信息区 ----
         info_frame = tk.Frame(self.root, bg=C["bg"])
@@ -239,7 +256,7 @@ class PomodoroTimer:
         self.phase_label = tk.Label(
             info_frame,
             text="Focus Time  ·  25:00",
-            font=("Segoe UI", 12, "bold"),
+            font=("Segoe UI", 14, "bold"),
             fg=C["text_primary"],
             bg=C["bg"],
         )
@@ -248,15 +265,15 @@ class PomodoroTimer:
         self.round_label = tk.Label(
             info_frame,
             text="Round 1 / 4",
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 10),
             fg=C["text_muted"],
             bg=C["bg"],
         )
-        self.round_label.pack(anchor="w", pady=(2, 0))
+        self.round_label.pack(anchor="w", pady=(4, 0))
 
         # ---- 番茄圆点 ----
         self.dots_frame = tk.Frame(self.root, bg=C["bg"])
-        self.dots_frame.pack(pady=(14, 16))
+        self.dots_frame.pack(pady=(18, 20))
 
         self.dot_canvases = []
         self._build_dots()
@@ -280,7 +297,7 @@ class PomodoroTimer:
         self.skip_btn.bind("<Leave>", lambda e: self.skip_btn.config(fg=C["btn_text"]))
 
         # 开始/暂停 圆形按钮（居中）
-        btn_size = 56
+        btn_size = 60
         self.control_btn_canvas = tk.Canvas(
             ctrl_frame,
             width=btn_size, height=btn_size,
@@ -349,8 +366,8 @@ class PomodoroTimer:
         self._ring = CircularProgressRing(
             self.canvas,
             cx=cx, cy=cy,
-            radius=108,
-            width=7,
+            radius=106,
+            width=5,
         )
 
     def _active_color(self):
@@ -434,7 +451,7 @@ class PomodoroTimer:
         for i in range(max_dots):
             dot = tk.Canvas(
                 self.dots_frame,
-                width=14, height=14,
+                width=16, height=16,
                 bg=C["bg"],
                 highlightthickness=0,
             )
@@ -445,14 +462,14 @@ class PomodoroTimer:
         """绘制圆形开始/暂停按钮"""
         cv = self.control_btn_canvas
         cv.delete("all")
-        size = 56
+        size = 60
         cx = cy = size // 2
-        radius = 22
+        radius = 23
 
         color = self._active_color()
 
         if self.is_running:
-            # 暂停图标：两条竖线
+            # 暂停图标：圆形底色
             cv.create_oval(
                 cx - radius, cy - radius,
                 cx + radius, cy + radius,
@@ -479,12 +496,13 @@ class PomodoroTimer:
                 cx + radius, cy + radius,
                 fill=color, outline="",
             )
-            # 三角形
-            tri_size = 12
+            # 三角形（略右移以视觉居中）
+            tri_size = 13
+            offset = 1  # 视觉补偿
             pts = [
-                cx - tri_size // 3, cy - tri_size // 2,
-                cx - tri_size // 3, cy + tri_size // 2,
-                cx + tri_size * 2 // 3, cy,
+                cx - tri_size // 3 + offset, cy - tri_size // 2,
+                cx - tri_size // 3 + offset, cy + tri_size // 2,
+                cx + tri_size * 2 // 3 + offset, cy,
             ]
             cv.create_polygon(pts, fill="white", outline="")
 
@@ -504,8 +522,8 @@ class PomodoroTimer:
                 continue
             dot_cv.pack(side=tk.LEFT, padx=4)
             dot_cv.delete("all")
-            r = 5
-            cx = cy = 7
+            r = 6
+            cx = cy = 8
             if i < completed:
                 fill = C["dot_active"]
             elif i == completed and self.is_work:
@@ -639,7 +657,7 @@ class SettingsWindow:
 
         self.window = tk.Toplevel(parent)
         self.window.title("Settings")
-        self.window.configure(bg="#252540")
+        self.window.configure(bg=C["surface"])
         self.window.resizable(False, False)
         self.window.geometry("320x380")
         self.window.transient(parent)
@@ -657,7 +675,7 @@ class SettingsWindow:
         self._build()
 
     def _build(self):
-        frame = tk.Frame(self.window, bg="#252540", padx=24, pady=24)
+        frame = tk.Frame(self.window, bg=C["surface"], padx=24, pady=24)
         frame.pack(fill=tk.BOTH, expand=True)
 
         tk.Label(
@@ -665,7 +683,7 @@ class SettingsWindow:
             text="Settings",
             font=("Segoe UI", 16, "bold"),
             fg=C["text_primary"],
-            bg="#252540",
+            bg=C["surface"],
         ).pack(anchor=tk.W, pady=(0, 18))
 
         self.work_var = tk.IntVar(value=self.config["work_minutes"])
@@ -687,12 +705,12 @@ class SettingsWindow:
             text="Long break triggers after completing\nthe specified number of pomodoros.",
             font=("Segoe UI", 8),
             fg=C["text_muted"],
-            bg="#252540",
+            bg=C["surface"],
             justify=tk.LEFT,
         ).pack(anchor=tk.W, pady=(0, 18))
 
         # 按钮
-        btn_row = tk.Frame(frame, bg="#252540")
+        btn_row = tk.Frame(frame, bg=C["surface"])
         btn_row.pack(fill=tk.X)
 
         cancel = tk.Label(
@@ -700,7 +718,7 @@ class SettingsWindow:
             text="Cancel",
             font=("Segoe UI", 10),
             fg=C["text_muted"],
-            bg="#252540",
+            bg=C["surface"],
             cursor="hand2",
         )
         cancel.pack(side=tk.LEFT)
@@ -711,24 +729,24 @@ class SettingsWindow:
             text="Save",
             font=("Segoe UI", 10, "bold"),
             fg=C["ring_work"],
-            bg="#252540",
+            bg=C["surface"],
             cursor="hand2",
         )
         save_lbl.pack(side=tk.RIGHT)
         save_lbl.bind("<Button-1>", lambda e: self._save())
 
     def _add_spinner(self, parent, label, var, lo, hi):
-        row = tk.Frame(parent, bg="#252540")
+        row = tk.Frame(parent, bg=C["surface"])
         row.pack(fill=tk.X, pady=5)
 
         tk.Label(
             row, text=label,
             font=("Segoe UI", 10),
             fg=C["text_primary"],
-            bg="#252540",
+            bg=C["surface"],
         ).pack(side=tk.LEFT)
 
-        ctrl = tk.Frame(row, bg="#252540")
+        ctrl = tk.Frame(row, bg=C["surface"])
         ctrl.pack(side=tk.RIGHT)
 
         btn_opts = {
@@ -746,7 +764,7 @@ class SettingsWindow:
         tk.Label(
             ctrl, textvariable=var,
             font=("Segoe UI", 13, "bold"),
-            fg=C["text_primary"], bg="#252540",
+            fg=C["text_primary"], bg=C["surface"],
             width=3,
         ).pack(side=tk.LEFT, padx=10)
         tk.Button(ctrl, text="+", command=lambda: var.get() < hi and var.set(var.get() + 1), **btn_opts).pack(side=tk.LEFT)
